@@ -150,17 +150,65 @@ Resources:
       UserPoolId: !Ref CognitoUserPool 
       Domain: !Sub ceseelia-auth-${StageName}
 
+  # Z11 (owner, 2026-12-09): Google's screen says "continue to auth.ceseelia.com" instead of the
+  # long amazoncognito.com address. Prod only: the *.ceseelia.com certificate doesn't cover
+  # auth.dev.ceseelia.com, so dev keeps the prefix domain above. Needs an A record on the parent
+  # domain (ceseelia.com has the marketing site's).
+  UserPoolCustomDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Condition: IsProductionEnvironment
+    Properties:
+      UserPoolId: !Ref CognitoUserPool
+      Domain: !Sub auth.${DomainName}
+      CustomDomainConfig:
+        CertificateArn: !Ref CertificateArn
+
+  UserPoolCustomDomainDnsA:
+    Type: AWS::Route53::RecordSet
+    Condition: IsProductionEnvironment
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Sub auth.${DomainName}.
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt UserPoolCustomDomain.CloudFrontDistribution
+        HostedZoneId: Z2FDTNDATAQYW2 # every CloudFront distribution
+
+  # Z11: Sign in with Google. One Google OAuth client per stage (project "Ceseelia" in Google
+  # Cloud); its id and secret are googleClientId / googleClientSecret in ceseelia/<stage>.
+  # email_verified is mapped so OnUserRegister and the backend only accept Google's verified
+  # emails (1.1c); Cognito never lets an app client write it, so users can't set it themselves.
+  GoogleIdentityProvider:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Properties:
+      UserPoolId: !Ref CognitoUserPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: !Sub "{{resolve:secretsmanager:ceseelia/${StageName}:SecretString:googleClientId}}"
+        client_secret: !Sub "{{resolve:secretsmanager:ceseelia/${StageName}:SecretString:googleClientSecret}}"
+        authorize_scopes: openid email profile
+      AttributeMapping:
+        email: email
+        email_verified: email_verified
+        given_name: given_name
+        family_name: family_name
+
   CognitoUserPoolClient:
     DependsOn:
       - CognitoUserPool
+      - GoogleIdentityProvider
     Type: AWS::Cognito::UserPoolClient
     Properties:
       UserPoolId: !Ref CognitoUserPool
       ClientName: !Sub ${StageName}-ceseelia-pool-client
       AllowedOAuthFlowsUserPoolClient: true
+      # Z11: code flow only (Amplify uses it with PKCE); implicit put tokens in the URL.
       AllowedOAuthFlows:
         - code
-        - implicit
+      SupportedIdentityProviders:
+        - COGNITO
+        - Google
       AllowedOAuthScopes:
         - email
         - openid
@@ -182,8 +230,13 @@ Resources:
         - family_name
       CallbackURLs:
         - comprimefayaceseeliawebviewcallback://
+        - !If [ IsProductionEnvironment, !Sub "https://app.${DomainName}/auth/callback", !Sub "https://dev.${DomainName}/auth/callback" ]
+        # Dev only: the webapp served by `ng serve` on the developer's machine.
+        - !If [ IsProductionEnvironment, !Ref AWS::NoValue, "http://localhost:4200/auth/callback" ]
       LogoutURLs:
         - comprimefayaceseeliawebviewcallback://
+        - !If [ IsProductionEnvironment, !Sub "https://app.${DomainName}/auth/sign-in", !Sub "https://dev.${DomainName}/auth/sign-in" ]
+        - !If [ IsProductionEnvironment, !Ref AWS::NoValue, "http://localhost:4200/auth/sign-in" ]
 
   ######################################
   # DynamoDB
@@ -438,12 +491,14 @@ Resources:
                 style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
                 font-src 'self' data: https://fonts.gstatic.com;
                 img-src 'self' data: blob: https://${StageName}.storage.${DomainName};
-                connect-src 'self' https://${ApiHost} https://cognito-idp.${AWS::Region}.amazonaws.com
+                connect-src 'self' https://${ApiHost} https://cognito-idp.${AWS::Region}.amazonaws.com https://${AuthHost}
                 https://ceseelia-storage-${StageName}.s3.${AWS::Region}.amazonaws.com
                 https://ceseelia-storage-${StageName}.s3.amazonaws.com${LocalApi};
                 worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none';
                 base-uri 'self'; form-action 'self'; frame-ancestors 'none'${UpgradeInsecure}
               - ApiHost: !If [ IsProductionEnvironment, !Sub "api.${DomainName}", !Sub "dev.api.${DomainName}" ]
+                # Z11: after Google, Amplify swaps the code for tokens at the sign-in domain.
+                AuthHost: !If [ IsProductionEnvironment, !Sub "auth.${DomainName}", !Sub "ceseelia-auth-${StageName}.auth.${AWS::Region}.amazoncognito.com" ]
                 # Dev only (owner, 2026-11-17): dev.ceseelia.com talks to the backend running on the
                 # developer's own machine (http://localhost:3100). localhost is the one http origin
                 # browsers allow from an https page; upgrade-insecure-requests would turn it into
