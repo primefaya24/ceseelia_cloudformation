@@ -167,12 +167,19 @@ Resources:
         - profile
         - aws.cognito.signin.user.admin
       RefreshTokenValidity: 365
+      # Z10 (2026-12-09): the sign-up form sends first and last name as the standard
+      # given_name / family_name; OnUserRegister copies them into the profile.
       ReadAttributes:
         - "custom:userName"
         - email
+        - email_verified
+        - given_name
+        - family_name
       WriteAttributes:
         - "custom:userName"
         - email
+        - given_name
+        - family_name
       CallbackURLs:
         - comprimefayaceseeliawebviewcallback://
       LogoutURLs:
