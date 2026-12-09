@@ -61,7 +61,7 @@ jobs:
         run: |
           sam deploy --stack-name ${DEV_STACK_NAME} \
             --template ${SAM_TEMPLATE} \
-            --parameter-overrides StageName=${STAGE_DEV} ApiVersion=${API_VERSION} ${ALARM_EMAIL:+AlarmEmail=$ALARM_EMAIL} \
+            --parameter-overrides StageName=${STAGE_DEV} ApiVersion=${API_VERSION} NodeJsRuntime=nodejs22.x ${ALARM_EMAIL:+AlarmEmail=$ALARM_EMAIL} \
             --capabilities CAPABILITY_IAM \
             --region ${REGION} \
             --s3-bucket ${DEV_ARTIFACTS_BUCKET} \
@@ -92,7 +92,7 @@ jobs:
         run: |
           sam deploy --stack-name ${PROD_STACK_NAME} \
             --template ${SAM_TEMPLATE} \
-            --parameter-overrides StageName=${STAGE_PROD} ApiVersion=${API_VERSION} ${ALARM_EMAIL:+AlarmEmail=$ALARM_EMAIL} \
+            --parameter-overrides StageName=${STAGE_PROD} ApiVersion=${API_VERSION} NodeJsRuntime=nodejs22.x ${ALARM_EMAIL:+AlarmEmail=$ALARM_EMAIL} \
             --capabilities CAPABILITY_IAM \
             --region ${REGION} \
             --s3-bucket ${PROD_ARTIFACTS_BUCKET} \
