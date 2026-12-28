@@ -140,6 +140,12 @@ Resources:
           Required: true
       AutoVerifiedAttributes:
         - email
+      # AC (2026-12-28): two-step verification with an authenticator app, each person's choice (the
+      # backend requires it of admins who sign in with a password). Never ON: that would lock out
+      # everyone who hasn't set it up. Google sign-ins aren't asked; Google does its own.
+      MfaConfiguration: "OPTIONAL"
+      EnabledMfas:
+        - SOFTWARE_TOKEN_MFA
       EmailVerificationSubject: "Verification - Ceseelia"
       EmailVerificationMessage: "Here's your verification code: <b>{####}</b> <br>Please provide it inside the application."
       
@@ -215,6 +221,9 @@ Resources:
         - profile
         - aws.cognito.signin.user.admin
       RefreshTokenValidity: 365
+      # AC: minutes to type the authenticator code after the password (Cognito's default is 3, short
+      # for someone who has to find their phone).
+      AuthSessionValidity: 10
       # Z10 (2026-12-09): the sign-up form sends first and last name as the standard
       # given_name / family_name; OnUserRegister copies them into the profile.
       ReadAttributes:

@@ -25,7 +25,7 @@ Parameters: `StageName` (dev|prod), `ApiVersion` (v1), `NodeJsRuntime` (default 
 
 - **Globals**: every function gets both layers, 128 MB, 30 s timeout, plus env vars `STAGE`, `REGION`, `TABLE_NAME` (`ceseelia_<stage>`), `S3_STORAGE_BUCKET`, `SECRET_STORAGE_BUCKET`, `PUBLIC_STORAGE_BUCKET`.
 - **Layers**: `NodeModulesLayer` (npm) and `CustomLibrariesLayer` (custom). Lambdas import custom libs as bare modules, e.g. `require('dynamodb/dynamo-entities/user/index')`, `require('environment/index')`.
-- **Cognito**: user pool `ceseelia-<stage>` (deletion protection ACTIVE, `Retain`) with email as username, custom attribute `custom:userName`, SES email from `support@ceseelia.com`, a hosted domain `ceseelia-auth-<stage>`, and an app client with code/implicit OAuth that calls back to `comprimefayaceseeliawebviewcallback://` (mobile webview).
+- **Cognito**: user pool `ceseelia-<stage>` (deletion protection ACTIVE, `Retain`; optional MFA, authenticator app only, 2026-12-28) with email as username, custom attribute `custom:userName`, SES email from `support@ceseelia.com`, a hosted domain `ceseelia-auth-<stage>`, and an app client with code/implicit OAuth that calls back to `comprimefayaceseeliawebviewcallback://` (mobile webview).
 - **DynamoDB**: a single `GlobalTable` `ceseelia_<stage>`, pay-per-request, with `pk`/`sk` string keys and a `ttl` attribute. GSIs:
   - `CognitoIdentifierGSI` on `userCognitoId` (ALL)
   - `UserEmailGSI` on `userEmail` (KEYS_ONLY)
